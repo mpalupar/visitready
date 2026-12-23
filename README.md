@@ -19,12 +19,13 @@ Test it at http://localhost:8000/docs
 If `flutter create` replaces lib/main.dart, copy this project's version back.
 
 ## Limits
-- Entries are lost when the server restarts.
+- Without `MONGODB_URI` set, entries are lost when the server restarts.
 - No login: use made-up data only and run locally.
 - The urgent-word list is a demo and misses many emergencies.
-- The summary is read-only for now.
+- Edits to the summary are not saved.
 
 ## Tests
     cd backend
     pip install pytest httpx
     python -m pytest
+
