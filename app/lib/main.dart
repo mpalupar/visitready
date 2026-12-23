@@ -7,7 +7,12 @@ const api = 'http://localhost:8000';
 
 void main() => runApp(MaterialApp(
       title: 'VisitReady',
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF1F5C73)),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+          colorSchemeSeed: const Color(0xFF1F5C73),
+          scaffoldBackgroundColor: const Color(0xFFF1F6F7),
+          inputDecorationTheme: const InputDecorationTheme(
+              border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
       home: const Home(),
     ));
 
@@ -78,72 +83,121 @@ class _HomeState extends State<Home> {
     await load();
   }
 
+  Color tone(num v) => v >= 7
+      ? const Color(0xFFB3261E)
+      : v >= 4
+          ? const Color(0xFF9A5B00)
+          : const Color(0xFF2E7D62);
+
+  Widget section(String title, List<Widget> children) => Card(
+        color: Colors.white,
+        margin: const EdgeInsets.only(bottom: 16),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            ...children,
+          ]),
+        ),
+      );
+
+  Future<void> pickDay() async {
+    final picked = await showDatePicker(
+        context: context, initialDate: day, firstDate: DateTime(2020), lastDate: DateTime.now());
+    if (picked != null) setState(() => day = picked);
+  }
+
+  Future<void> remove(String id) async {
+    read(await http.delete(Uri.parse('$api/entries/$id')));
+    summary.clear();
+    await load();
+  }
+
+  Future<void> summarize() async {
+    summary.text = read(await http.post(Uri.parse('$api/summary')))['summary'];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('VisitReady')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Not medical advice. In an emergency, call your local emergency number.'),
-        TextField(controller: symptom, decoration: const InputDecoration(labelText: 'Symptom')),
-        TextField(controller: notes, decoration: const InputDecoration(labelText: 'Notes')),
-        TextButton(
-          onPressed: () async {
-            final picked = await showDatePicker(
-                context: context,
-                initialDate: day,
-                firstDate: DateTime(2020),
-                lastDate: DateTime.now());
-            if (picked != null) setState(() => day = picked);
-          },
-          child: Text('Date: ${day.toIso8601String().substring(0, 10)}'),
-        ),
-        Text('Severity: ${severity.round()} of 10'),
-        Slider(value: severity, min: 1, max: 10, divisions: 9,
-            onChanged: (v) => setState(() => severity = v)),
-        FilledButton(onPressed: busy ? null : () => run(save), child: const Text('Save symptom')),
-        const SizedBox(height: 16),
-        if (entries.isEmpty) const Text('No symptoms logged yet.'),
-        if (entries.length > 1) ...[
-          const Text('Severity of all entries, oldest to newest (scale 1 to 10)'),
-          SizedBox(
-              height: 120,
-              width: double.infinity,
-              child: CustomPaint(
-                  painter: Trend([for (final e in entries) (e['severity'] as num).toDouble()]))),
-        ],
-        for (final e in entries)
-          ListTile(
-            title: Text('${e['symptom']} (${e['severity']}/10)'),
-            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${e['day']}  ${e['notes']}'),
-              LinearProgressIndicator(value: e['severity'] / 10),
-            ]),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete),
-              tooltip: 'Delete entry',
-              onPressed: busy
-                  ? null
-                  : () => run(() async {
-                        read(await http.delete(Uri.parse('$api/entries/${e['id']}')));
-                        summary.clear();
-                        await load();
-                      }),
+      appBar: AppBar(
+          backgroundColor: const Color(0xFF1F5C73),
+          foregroundColor: Colors.white,
+          title: const Text('VisitReady')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            if (busy) const LinearProgressIndicator(),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 16),
+              child: Text('Track how you feel before your visit. This is not medical advice. In an emergency, call your local emergency number.'),
             ),
-          ),
-        OutlinedButton(
-          onPressed: busy
-              ? null
-              : () => run(() async {
-                    summary.text = read(await http.post(Uri.parse('$api/summary')))['summary'];
-                  }),
-          child: const Text('Create visit summary'),
+            section('Log a symptom', [
+              TextField(controller: symptom, decoration: const InputDecoration(labelText: 'Symptom')),
+              const SizedBox(height: 12),
+              TextField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes (optional)')),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                  onPressed: pickDay,
+                  icon: const Icon(Icons.calendar_today),
+                  label: Text(day.toIso8601String().substring(0, 10))),
+              const SizedBox(height: 12),
+              Text('Severity: ${severity.round()} of 10',
+                  style: TextStyle(color: tone(severity), fontWeight: FontWeight.bold)),
+              Slider(
+                  value: severity,
+                  min: 1,
+                  max: 10,
+                  divisions: 9,
+                  activeColor: tone(severity),
+                  onChanged: (v) => setState(() => severity = v)),
+              FilledButton.icon(
+                  onPressed: busy ? null : () => run(save),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Save symptom')),
+            ]),
+            if (entries.length > 1)
+              section('Severity over your entries', [
+                SizedBox(
+                    height: 140,
+                    child: CustomPaint(
+                        painter: Trend([for (final e in entries) (e['severity'] as num).toDouble()]))),
+                const Text('Oldest to newest. Lines mark 1, 5 and 10.'),
+              ]),
+            section('Your entries', [
+              if (entries.isEmpty) const Text('No symptoms yet. Add your first one above.'),
+              for (final e in entries)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                      backgroundColor: tone(e['severity']),
+                      foregroundColor: Colors.white,
+                      child: Text('${e['severity']}')),
+                  title: Text('${e['symptom']}'),
+                  subtitle: Text('${e['day']}  ${e['notes']}'),
+                  trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Delete entry',
+                      onPressed: busy ? null : () => run(() => remove(e['id']))),
+                ),
+            ]),
+            section('Visit summary', [
+              FilledButton.tonalIcon(
+                  onPressed: busy ? null : () => run(summarize),
+                  icon: const Icon(Icons.summarize),
+                  label: const Text('Create visit summary')),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: summary,
+                  minLines: 4,
+                  maxLines: null,
+                  decoration: const InputDecoration(hintText: 'Your summary appears here. You can edit it.')),
+            ]),
+          ]),
         ),
-        if (busy) const LinearProgressIndicator(),
-        TextField(
-            controller: summary,
-            maxLines: null,
-            decoration: const InputDecoration(labelText: 'Visit summary (you can edit it)')),
-      ]),
+      ),
     );
   }
 }
@@ -157,6 +211,11 @@ class Trend extends CustomPainter {
     final line = Paint()
       ..color = const Color(0xFF1F5C73)
       ..strokeWidth = 3;
+    final grid = Paint()..color = const Color(0xFFD5E0E3);
+    for (final v in [1, 5, 10]) {
+      final y = size.height - 6 - (v - 1) / 9 * (size.height - 12);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
     Offset point(int i) => Offset(
         6 + i * (size.width - 12) / (values.length - 1),
         size.height - 6 - (values[i] - 1) / 9 * (size.height - 12));
