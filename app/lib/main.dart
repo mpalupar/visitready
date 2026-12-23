@@ -9,10 +9,22 @@ void main() => runApp(MaterialApp(
       title: 'VisitReady',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-          colorSchemeSeed: const Color(0xFF1F5C73),
-          scaffoldBackgroundColor: const Color(0xFFF1F6F7),
-          inputDecorationTheme: const InputDecorationTheme(
-              border: OutlineInputBorder(), filled: true, fillColor: Colors.white)),
+        colorSchemeSeed: const Color(0xFF0F766E),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
+        inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFFF1F4F8),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+        filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+      ),
       home: const Home(),
     ));
 
@@ -89,17 +101,41 @@ class _HomeState extends State<Home> {
           ? const Color(0xFF9A5B00)
           : const Color(0xFF2E7D62);
 
-  Widget section(String title, List<Widget> children) => Card(
-        color: Colors.white,
+  Widget section(String title, List<Widget> children) => Container(
         margin: const EdgeInsets.only(bottom: 16),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 16),
-            ...children,
-          ]),
-        ),
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: const [
+              BoxShadow(color: Color(0x0F0F172A), blurRadius: 24, offset: Offset(0, 8))
+            ]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          ...children,
+        ]),
+      );
+
+  Widget hero() => Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF134E4A), Color(0xFF0F766E), Color(0xFF0E7490)])),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('VisitReady',
+              style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800)),
+          SizedBox(height: 6),
+          Text('Track how you feel before your visit.',
+              style: TextStyle(color: Colors.white, fontSize: 16)),
+          SizedBox(height: 14),
+          Text('Not medical advice. In an emergency, call your local emergency number.',
+              style: TextStyle(color: Colors.white70, fontSize: 13)),
+        ]),
       );
 
   Future<void> pickDay() async {
@@ -121,19 +157,13 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-          backgroundColor: const Color(0xFF1F5C73),
-          foregroundColor: Colors.white,
-          title: const Text('VisitReady')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            if (busy) const LinearProgressIndicator(),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 16),
-              child: Text('Track how you feel before your visit. This is not medical advice. In an emergency, call your local emergency number.'),
-            ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              if (busy) const LinearProgressIndicator(),
+              hero(),
             section('Log a symptom', [
               TextField(controller: symptom, decoration: const InputDecoration(labelText: 'Symptom')),
               const SizedBox(height: 12),
@@ -169,8 +199,12 @@ class _HomeState extends State<Home> {
             section('Your entries', [
               if (entries.isEmpty) const Text('No symptoms yet. Add your first one above.'),
               for (final e in entries)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: const Color(0xFFF5F7FA),
+                    borderRadius: BorderRadius.circular(16),
+                    child: ListTile(
                   leading: CircleAvatar(
                       backgroundColor: tone(e['severity']),
                       foregroundColor: Colors.white,
@@ -181,6 +215,8 @@ class _HomeState extends State<Home> {
                       icon: const Icon(Icons.delete_outline),
                       tooltip: 'Delete entry',
                       onPressed: busy ? null : () => run(() => remove(e['id']))),
+                    ),
+                  ),
                 ),
             ]),
             section('Visit summary', [
@@ -198,6 +234,7 @@ class _HomeState extends State<Home> {
           ]),
         ),
       ),
+      ),
     );
   }
 }
@@ -209,7 +246,7 @@ class Trend extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = const Color(0xFF1F5C73)
+      ..color = const Color(0xFF0F766E)
       ..strokeWidth = 3;
     final grid = Paint()..color = const Color(0xFFD5E0E3);
     for (final v in [1, 5, 10]) {
@@ -219,6 +256,20 @@ class Trend extends CustomPainter {
     Offset point(int i) => Offset(
         6 + i * (size.width - 12) / (values.length - 1),
         size.height - 6 - (values[i] - 1) / 9 * (size.height - 12));
+    final area = Path()..moveTo(point(0).dx, size.height);
+    for (var i = 0; i < values.length; i++) {
+      area.lineTo(point(i).dx, point(i).dy);
+    }
+    area
+      ..lineTo(point(values.length - 1).dx, size.height)
+      ..close();
+    canvas.drawPath(
+        area,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x550F766E), Color(0x000F766E)]).createShader(Offset.zero & size));
     for (var i = 0; i < values.length; i++) {
       if (i > 0) canvas.drawLine(point(i - 1), point(i), line);
       canvas.drawCircle(point(i), 5, line);
